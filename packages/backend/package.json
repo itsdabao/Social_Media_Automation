@@ -12,6 +12,8 @@
     "build": "tsc -p tsconfig.json",
     "test:password": "node --test src/modules/auth/infrastructure/security/password-hash.test.ts",
     "test:session": "node --test src/modules/auth/application/use-cases/password-session.service.test.ts",
+    "test:silo": "node --test src/infrastructure/storage/create-silo-client.test.ts",
+    "test:media": "node --test src/modules/media/domain/detect-image-type.test.ts src/modules/media/domain/image-rules.test.ts src/modules/media/infrastructure/storage/silo-media-storage.test.ts src/modules/media/application/use-cases/upload-draft-image.test.ts",
     "preseed:local-user": "prisma generate --config prisma7.config.ts",
     "seed:local-user": "node --env-file-if-exists=../../.env database/seed-local-user.ts"
   },
@@ -23,6 +25,14 @@
     "./database": {
       "types": "./dist/src/infrastructure/database/create-prisma-client.d.ts",
       "import": "./dist/src/infrastructure/database/create-prisma-client.js"
+    },
+    "./storage": {
+      "types": "./dist/src/infrastructure/storage/create-silo-client.d.ts",
+      "import": "./dist/src/infrastructure/storage/create-silo-client.js"
+    },
+    "./media": {
+      "types": "./dist/src/modules/media/media.d.ts",
+      "import": "./dist/src/modules/media/media.js"
     },
     "./post-drafts": {
       "types": "./dist/src/modules/post-drafts/post-drafts.d.ts",

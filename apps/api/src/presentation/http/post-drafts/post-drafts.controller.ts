@@ -24,6 +24,7 @@ import type {
   updatePostDraftCaption,
 } from "@social-media/backend/post-drafts";
 import { parseCreatePostDraftRequest } from "@social-media/contracts/post-drafts";
+import type { PostDraftResponse } from "@social-media/contracts/post-drafts";
 import { PASSWORD_SESSION_SERVICE } from "../auth/auth.controller.js";
 import { requireSignedInUser } from "../auth/require-signed-in-user.js";
 import { DraftStorageFilter } from "./draft-storage.filter.js";
@@ -56,11 +57,6 @@ export const DELETE_DRAFT = Symbol("DELETE_DRAFT");
 export type DeleteDraft = (
   input: Parameters<typeof deletePostDraft>[1],
 ) => ReturnType<typeof deletePostDraft>;
-
-interface DraftResponse {
-  readonly id: string;
-  readonly caption: string;
-}
 
 function rejectDirectBrowserMutation(origin: string | undefined): void {
   if (origin !== undefined) {
@@ -101,7 +97,7 @@ export class PostDraftsController {
     @Body() body: unknown,
     @Headers("cookie") cookieHeader: string | undefined,
     @Headers("origin") origin: string | undefined,
-  ): Promise<DraftResponse> {
+  ): Promise<PostDraftResponse> {
     rejectDirectBrowserMutation(origin);
     const user = await requireSignedInUser(cookieHeader, this.sessions);
     const caption = readDraftCaption(body);
@@ -113,7 +109,7 @@ export class PostDraftsController {
   @Header("Cache-Control", "no-store")
   async listByOwner(
     @Headers("cookie") cookieHeader: string | undefined,
-  ): Promise<readonly DraftResponse[]> {
+  ): Promise<readonly PostDraftResponse[]> {
     const user = await requireSignedInUser(cookieHeader, this.sessions);
     const drafts = await this.listDrafts(user.id);
     return drafts.map(({ id, caption }) => ({ id, caption }));
@@ -124,7 +120,7 @@ export class PostDraftsController {
   async findById(
     @Param("draftId") draftId: string,
     @Headers("cookie") cookieHeader: string | undefined,
-  ): Promise<DraftResponse> {
+  ): Promise<PostDraftResponse> {
     const user = await requireSignedInUser(cookieHeader, this.sessions);
     const draft = await this.findDraft({ draftId, ownerId: user.id });
 
@@ -142,7 +138,7 @@ export class PostDraftsController {
     @Body() body: unknown,
     @Headers("cookie") cookieHeader: string | undefined,
     @Headers("origin") origin: string | undefined,
-  ): Promise<DraftResponse> {
+  ): Promise<PostDraftResponse> {
     rejectDirectBrowserMutation(origin);
     const user = await requireSignedInUser(cookieHeader, this.sessions);
     const caption = readDraftCaption(body);

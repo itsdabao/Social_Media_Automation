@@ -2,6 +2,29 @@ export interface CreatePostDraftRequest {
   readonly caption: string;
 }
 
+export interface PostDraftResponse {
+  readonly id: string;
+  readonly caption: string;
+}
+
+export function parsePostDraftResponse(
+  input: unknown,
+): PostDraftResponse | null {
+  if (
+    typeof input !== "object" ||
+    input === null ||
+    !("id" in input) ||
+    typeof input.id !== "string" ||
+    input.id.length === 0 ||
+    !("caption" in input) ||
+    typeof input.caption !== "string"
+  ) {
+    return null;
+  }
+
+  return { id: input.id, caption: input.caption };
+}
+
 export function parseCreatePostDraftRequest(
   input: unknown,
 ): CreatePostDraftRequest | null {

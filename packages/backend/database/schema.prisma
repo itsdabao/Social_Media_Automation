@@ -13,6 +13,7 @@ model User {
   email        String @unique
   passwordHash String
   drafts PostDraft[]
+  mediaAssets MediaAsset[]
   sessions Session[]
 }
 
@@ -23,6 +24,7 @@ model PostDraft {
   caption   String
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+  image     MediaAsset?
 
   @@index([ownerId])
 }
@@ -32,4 +34,20 @@ model Session {
   userId    String
   user      User     @relation(fields: [userId], references: [id])
   expiresAt DateTime
+}
+
+// One image per draft: the unique draftId lets PostgreSQL reject a second
+// concurrent upload. The file itself lives in object storage under storageKey.
+model MediaAsset {
+  id          String    @id
+  ownerId     String
+  owner       User      @relation(fields: [ownerId], references: [id])
+  draftId     String    @unique
+  draft       PostDraft @relation(fields: [draftId], references: [id], onDelete: Cascade)
+  storageKey  String    @unique
+  contentType String
+  byteSize    Int
+  createdAt   DateTime  @default(now())
+
+  @@index([ownerId])
 }

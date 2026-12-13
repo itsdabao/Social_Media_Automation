@@ -17,7 +17,7 @@
     "pretypecheck": "npm run build --workspace @social-media/contracts",
     "typecheck": "next typegen && tsc -p tsconfig.json --noEmit",
     "pretest": "npm run build --workspace @social-media/contracts",
-    "test": "tsc -p tsconfig.test.json && node --test .local/tests/app/api/health/route.test.js .local/tests/features/api-connection/server/api-health.test.js .local/tests/features/api-connection/request-api-health.test.js"
+    "test": "tsc -p tsconfig.test.json && node --test .local/tests/app/api/health/route.test.js .local/tests/features/api-connection/server/api-health.test.js .local/tests/features/api-connection/request-api-health.test.js .local/tests/features/post-drafts/server/draft-api.test.js .local/tests/features/post-drafts/server/draft-image-api.test.js .local/tests/features/post-drafts/draft-image-client.test.js .local/tests/features/auth/server/local-login.test.js"
   },
   "dependencies": {
     "@social-media/contracts": "0.0.0",
