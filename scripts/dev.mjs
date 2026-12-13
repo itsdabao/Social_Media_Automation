@@ -1,13 +1,33 @@
 import { spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
+import { readFileSync } from "node:fs";
+import { parseEnv } from "node:util";
 
 const COMPOSE_WAIT_TIMEOUT_SECONDS = "60";
+// Only these root .env values reach the web process; database secrets do not.
+const WEB_LOCAL_LOGIN_VARIABLES = [
+  "LOCAL_LOGIN_ENABLED",
+  "LOCAL_AUTH_EMAIL",
+  "LOCAL_AUTH_PASSWORD",
+];
 const isWindows = process.platform === "win32";
 const running = new Set();
 let isStopping = false;
 
-function start(label, command, args) {
+function readWebEnvironment() {
+  const rootValues = parseEnv(readFileSync(".env", "utf8"));
+  const webEnvironment = { ...process.env };
+  for (const name of WEB_LOCAL_LOGIN_VARIABLES) {
+    if (webEnvironment[name] === undefined && rootValues[name] !== undefined) {
+      webEnvironment[name] = rootValues[name];
+    }
+  }
+  return webEnvironment;
+}
+
+function start(label, command, args, environment = process.env) {
   const child = spawn(command, args, {
+    env: environment,
     detached: !isWindows,
     stdio: "inherit",
   });
@@ -101,14 +121,19 @@ async function main() {
       "@social-media/api",
     ]),
     // The API build already built contracts, which is also the web predev step.
-    start("Web", process.execPath, [
-      npmCli,
-      "--ignore-scripts",
-      "run",
-      "dev",
-      "--workspace",
-      "@social-media/web",
-    ]),
+    start(
+      "Web",
+      process.execPath,
+      [
+        npmCli,
+        "--ignore-scripts",
+        "run",
+        "dev",
+        "--workspace",
+        "@social-media/web",
+      ],
+      readWebEnvironment(),
+    ),
   ]);
 
   if (!isStopping) {

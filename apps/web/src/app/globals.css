@@ -163,7 +163,8 @@ button:focus-visible {
   main {
     margin-top: 48px;
   }
-  button {
+  .auth-form button,
+  .connection-card > button {
     width: 100%;
   }
 }
