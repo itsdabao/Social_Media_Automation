@@ -4,7 +4,7 @@ Verification statements below record the original implementation checkpoint. Lat
 
 Status: `READY_FOR_USER_REVIEW` on 16 November 2026.
 
-This increment adds a Vietnamese dashboard that checks the existing NestJS health endpoint. It shows checking, connected, or unavailable status, with a button to check again. Authentication, publishing, persistence, and worker execution remain in their owning increments.
+The Vietnamese dashboard lets signed-in users create and list caption drafts. It also checks the NestJS health endpoint and shows checking, connected, or unavailable status, with a button to check again.
 
 ## Start locally
 
@@ -20,13 +20,21 @@ npm.cmd run start:api
 npm.cmd run dev:web
 ```
 
-Open `http://127.0.0.1:3000`. The page initially shows `Đang kiểm tra kết nối…`, then `Đã kết nối API` when the API replies successfully. Stop the API and click `Kiểm tra lại` to see `Không thể kết nối API`. Start the API again and check again to recover.
+Open `http://127.0.0.1:3000` and sign in with the local seeded account from the [root README](../../README.md). Select **Tạo bản nháp** to open the composer. Write a caption, check the preview, then select **Lưu bản nháp**. Close the composer to see the saved entry. Submit a blank caption to see the inline error. If a save cannot be confirmed, the composer retains the caption and offers a link to check the saved list in a new tab.
+
+To skip typing the local account, set `LOCAL_LOGIN_ENABLED=true` in the private root `.env` and restart `npm run dev`. The sign-in page then shows **Đăng nhập local**, which signs in with `LOCAL_AUTH_EMAIL` and `LOCAL_AUTH_PASSWORD` through the normal login request. The button is disabled unless the flag is set and the web origin is a loopback address. Never set the flag on a deployed or proxied server. When running `npm run dev:web` alone, put these three values in `apps/web/.env.local`.
+
+Open **Kết nối API** below the workspace to inspect the health check. It shows `Đang kiểm tra kết nối…`, then `Đã kết nối API` when the API replies successfully. Stop the API and click `Kiểm tra lại` to see `Không thể kết nối API`. Start the API and check again to recover.
 
 The default API address is `http://127.0.0.1:3001`. For a different origin, copy `apps/web/.env.example` to a new private `apps/web/.env.local`, set `API_BASE_URL`, and restart the web process. Next.js loads its workspace environment files. Existing process environment values take priority. The origin must use HTTP or HTTPS and contain no credentials, path prefix, query, or fragment. This server-side value is read by the Next route handler.
 
 The web dev command binds to loopback on port 3000. It builds the shared contracts first. Production build/start scripts exist as `npm run build:web` and `npm run start:web`; a production build was not run in this increment.
 
 ## Follow one request
+
+The [home route](../../apps/web/src/app/page.tsx) checks the session and calls the [web draft API adapter](../../apps/web/src/features/post-drafts/server/draft-api.ts) to load the signed-in user's drafts. The [composer hook](../../apps/web/src/features/post-drafts/use-draft-composer.ts) tracks the caption and save state. It invokes the [server action](../../apps/web/src/features/post-drafts/server/create-draft-action.ts), which forwards the current session and caption to NestJS and refreshes the workspace after a confirmed save.
+
+The API diagnostics follow a separate request path.
 
 ```text
 Browser opens the dashboard

@@ -31,6 +31,8 @@ Invoke-RestMethod http://127.0.0.1:3001/openapi.json
 
 Liveness confirms that this API process can serve HTTP. Readiness confirms that the API can query PostgreSQL using `SELECT 1`. `/ready` returns HTTP 200 with `{"status":"ready"}` or HTTP 503 with `{"error":{"code":"database_unavailable"}}`. Start PostgreSQL using the [local Compose instructions](../../README.md#local-postgresql-and-prisma) to try the successful response. `/openapi.json` describes the HTTP requests and responses for both checks.
 
+The API also creates a Silo (S3-compatible) client at startup when `SILO_ENDPOINT`, `SILO_ACCESS_KEY`, `SILO_SECRET_KEY`, and `SILO_BUCKET` are set in the root `.env`. If any is missing or the endpoint is not a URL, the API starts without object storage. Creating the client does not contact Silo, so a wrong password or a missing bucket only shows up at the first upload. No route uploads files yet, and `/ready` does not check Silo.
+
 ## Environment loading
 
 Use the [root environment template](../../.env.example) and set local values in the private root `.env`. npm runs the start script from `apps/api`, so Node loads the root file using `--env-file-if-exists=../../.env`. Existing process environment values take priority. A missing file uses the HTTP defaults. Supply `DATABASE_URL` to enable the database readiness check.
