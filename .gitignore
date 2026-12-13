@@ -23,3 +23,16 @@ apps/web/next-env.d.ts
 # Operating system files
 .DS_Store
 Thumbs.db
+
+# Obsidian app settings (vault is docs/)
+.obsidian/
+
+# Graphify output
+graphify-out/
+
+# Local tool settings
+postman/
+.postman/
+.claude/
+.serena/
+.vscode/
