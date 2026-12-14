@@ -96,6 +96,29 @@ The API compiler configuration extends the shared Node profile and enables Nest'
 
 Configuration defaults and port bounds have named constants. Port validation accepts canonical decimal strings and rejects whitespace, including trailing newlines. The entry point coordinates startup; bootstrap constructs the Nest application; configuration parses runtime settings; modules register dependencies; and the health controller owns the HTTP response.
 
+## Login throttling
+
+`POST /auth/login` limits failed sign-ins per email and browser address:
+
+```text
+browser → web route /api/auth/login
+  → readClientAddress(): last x-forwarded-for entry, checked with isIP
+  → API call with a fresh X-Forwarded-For header
+AuthController.login
+  → @Ip(): trusted only from loopback ("trust proxy")
+  → LoginThrottle.checkAttempt("email|address")
+      blocked → 429, Retry-After, password hash skipped
+  → recordFailure() before the password check, recordSuccess() on success
+```
+
+Five failures block the key for 15 minutes after the latest one. The failure is counted before the slow password check so parallel requests cannot all pass the limit.
+
+Deployment requirements and limits:
+
+- The API trusts `X-Forwarded-For` only from loopback, so the web server must call it from the same machine. A separate host needs its address in `trust proxy` instead.
+- Next.js keeps an `x-forwarded-for` header that the browser sent itself. In production the web server must sit behind a reverse proxy that appends the real client address; otherwise a client can choose its own address.
+- Counters live in one API process's memory: they reset on restart, and each replica counts separately.
+
 ## Checks and evidence
 
 ```sh
@@ -113,6 +136,7 @@ The API checks cover:
 - Occupied-port failure and process exit.
 - Readiness success, unavailability, and independence from HTTP liveness using a stubbed database result.
 - The OpenAPI document and its operational responses.
+- Login throttling: the sixth attempt gets 429 with `Retry-After`, another browser address is unaffected, success clears failures, and parallel wrong passwords cannot exceed the limit ([`auth-login.test.ts`](../../apps/api/tests/integration/auth-login.test.ts)).
 
 Configuration tests live beside [`api-config.ts`](../../apps/api/src/configuration/api-config.test.ts). Process/HTTP tests live in [`tests/integration/health.test.ts`](../../apps/api/tests/integration/health.test.ts). They use loopback and disposable files under `.local/`, with no database or social accounts.
 

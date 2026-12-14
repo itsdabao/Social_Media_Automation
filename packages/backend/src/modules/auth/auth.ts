@@ -21,3 +21,5 @@ export function createPasswordSessionService(
 }
 
 export type { PasswordSessionService } from "./application/use-cases/password-session.service.js";
+export { LoginThrottle } from "./application/use-cases/login-throttle.js";
+export type { LoginAttemptDecision } from "./application/use-cases/login-throttle.js";

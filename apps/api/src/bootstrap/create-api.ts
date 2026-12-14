@@ -28,6 +28,11 @@ export async function createApi(): Promise<NestExpressApplication> {
   );
 
   application.disable("x-powered-by");
+  // The web server calls this API on the user's behalf and forwards the
+  // user's address in X-Forwarded-For. Only a caller on this machine may set
+  // it: from anyone else the header is ignored, so a client cannot pick a new
+  // address per request to escape the login throttle.
+  application.set("trust proxy", "loopback");
   application.enableShutdownHooks(["SIGINT", "SIGTERM"]);
 
   return application;

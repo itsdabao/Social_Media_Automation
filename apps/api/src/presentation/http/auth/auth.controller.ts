@@ -7,19 +7,26 @@ import {
   Header,
   Headers,
   HttpCode,
+  HttpException,
+  HttpStatus,
   Inject,
+  Ip,
   Post,
   Res,
   ServiceUnavailableException,
   UnauthorizedException,
 } from "@nestjs/common";
-import type { PasswordSessionService } from "@social-media/backend/auth";
+import type {
+  LoginThrottle,
+  PasswordSessionService,
+} from "@social-media/backend/auth";
 import { parseLoginInput } from "@social-media/contracts/auth";
 import type { SignedInUser } from "@social-media/contracts/auth";
 import { formatSessionCookie, readSessionToken } from "./session-cookie.js";
 import { requireSignedInUser } from "./require-signed-in-user.js";
 
 export const PASSWORD_SESSION_SERVICE = Symbol("PASSWORD_SESSION_SERVICE");
+export const LOGIN_THROTTLE = Symbol("LOGIN_THROTTLE");
 
 interface CookieResponse {
   setHeader(name: string, value: string): void;
@@ -37,6 +44,8 @@ export class AuthController {
   constructor(
     @Inject(PASSWORD_SESSION_SERVICE)
     private readonly sessions: PasswordSessionService | null,
+    @Inject(LOGIN_THROTTLE)
+    private readonly loginThrottle: LoginThrottle,
   ) {}
 
   @Post("login")
@@ -45,6 +54,8 @@ export class AuthController {
   async login(
     @Body() body: unknown,
     @Headers("origin") origin: string | undefined,
+    // The web server's forwarded browser address; see "trust proxy".
+    @Ip() clientAddress: string,
     @Res({ passthrough: true }) response: CookieResponse,
   ): Promise<SignedInUser> {
     rejectDirectBrowserMutation(origin);
@@ -53,14 +64,41 @@ export class AuthController {
       throw new BadRequestException({ error: { code: "invalid_login_input" } });
     }
 
+    const now = new Date();
+    // parseLoginInput already lower-cases the email.
+    const throttleKey = `${input.email}|${clientAddress}`;
+
+    // Checked before the password hash runs: a blocked caller must not be
+    // able to spend the server's CPU on deliberately slow hashing.
+    const decision = this.loginThrottle.checkAttempt(throttleKey, now);
+    if (decision.status === "blocked") {
+      response.setHeader("Retry-After", String(decision.retryAfterSeconds));
+      throw new HttpException(
+        {
+          error: {
+            code: "too_many_login_attempts",
+            retryAfterSeconds: decision.retryAfterSeconds,
+          },
+        },
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
+
+    // Counted before the password check and cleared on success. Recording it
+    // only after the slow check would let many parallel requests all pass
+    // checkAttempt before any failure is counted.
+    this.loginThrottle.recordFailure(throttleKey, now);
+
     const session = await this.withSessions((sessions) =>
-      sessions.login(input.email, input.password, new Date()),
+      sessions.login(input.email, input.password, now),
     );
     if (!session) {
       throw new UnauthorizedException({
         error: { code: "invalid_credentials" },
       });
     }
+
+    this.loginThrottle.recordSuccess(throttleKey);
 
     response.setHeader(
       "Set-Cookie",

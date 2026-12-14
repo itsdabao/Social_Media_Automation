@@ -7,6 +7,8 @@ import {
 import type { SignedInUser } from "@social-media/contracts/auth";
 import type { NextRequest } from "next/server.js";
 import { readApiOrigin } from "../../../server/api-origin.ts";
+import { readRetryAfterSeconds } from "../login-retry.ts";
+import { readClientAddress } from "./client-address.ts";
 
 const AUTH_TIMEOUT_MS = 5000;
 const DEFAULT_WEB_AUTH_ORIGIN = "http://127.0.0.1:3000";
@@ -22,6 +24,7 @@ async function requestAuth(
   action: AuthAction,
   token?: string,
   body?: string,
+  clientAddress: string | null = null,
 ): Promise<Response> {
   const endpoint = new URL(
     `/auth/${action}`,
@@ -33,6 +36,12 @@ async function requestAuth(
   }
   if (body !== undefined) {
     headers.set("Content-Type", "application/json");
+  }
+  // A fresh header carrying one checked address: the browser's own
+  // x-forwarded-for is never passed through. The API trusts it only because
+  // this server calls from the same machine.
+  if (clientAddress !== null) {
+    headers.set("X-Forwarded-For", clientAddress);
   }
 
   return fetch(endpoint, {
@@ -75,6 +84,21 @@ function authError(status: number, code: string): Response {
   );
 }
 
+// Passes the API's wait on to the browser only after checking it is a plain
+// number of seconds.
+function tooManyLoginAttempts(apiRetryAfter: string | null): Response {
+  const retryAfterSeconds = readRetryAfterSeconds(apiRetryAfter);
+  const headers: Record<string, string> = { ...NO_STORE_HEADERS };
+  if (retryAfterSeconds !== null) {
+    headers["Retry-After"] = String(retryAfterSeconds);
+  }
+
+  return Response.json(
+    { error: { code: "too_many_login_attempts" } },
+    { status: 429, headers },
+  );
+}
+
 export async function forwardAuth(
   request: NextRequest,
   action: AuthAction,
@@ -96,7 +120,10 @@ export async function forwardAuth(
   }
 
   let loginBody: string | undefined;
+  let clientAddress: string | null = null;
   if (action === "login") {
+    // The API throttles failed sign-ins per email and browser address.
+    clientAddress = readClientAddress(request.headers.get("x-forwarded-for"));
     try {
       const input = parseLoginInput(await request.json());
       if (!input) {
@@ -109,9 +136,12 @@ export async function forwardAuth(
   }
 
   try {
-    const response = await requestAuth(action, token, loginBody);
+    const response = await requestAuth(action, token, loginBody, clientAddress);
     if (!response.ok) {
       await response.body?.cancel();
+      if (response.status === 429) {
+        return tooManyLoginAttempts(response.headers.get("retry-after"));
+      }
       return response.status === 401
         ? authError(401, "invalid_credentials")
         : authError(503, "authentication_unavailable");

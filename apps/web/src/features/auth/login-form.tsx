@@ -2,6 +2,20 @@
 
 import { useState } from "react";
 import type { FormEvent, ReactElement } from "react";
+import { describeLoginRetry, readRetryAfterSeconds } from "./login-retry.ts";
+
+function describeLoginFailure(response: Response): string {
+  if (response.status === 401) {
+    return "Email hoặc mật khẩu chưa đúng.";
+  }
+  if (response.status === 429) {
+    return describeLoginRetry(
+      readRetryAfterSeconds(response.headers.get("retry-after")),
+    );
+  }
+
+  return "Không thể đăng nhập. Thử lại sau nhé.";
+}
 
 export function LoginForm(): ReactElement {
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -29,11 +43,7 @@ export function LoginForm(): ReactElement {
         return;
       }
 
-      setError(
-        response.status === 401
-          ? "Email hoặc mật khẩu chưa đúng."
-          : "Không thể đăng nhập. Thử lại sau nhé.",
-      );
+      setError(describeLoginFailure(response));
     } catch {
       setError("Không thể kết nối. Thử lại sau nhé.");
     } finally {
