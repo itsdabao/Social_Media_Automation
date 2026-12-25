@@ -27,6 +27,7 @@ model PostDraft {
   image     MediaAsset?
 
   @@index([ownerId])
+  @@index([ownerId, createdAt(sort: Desc), id(sort: Desc)])
 }
 
 model Session {
