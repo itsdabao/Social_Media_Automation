@@ -1,13 +1,21 @@
-import type { PostDraftResponse } from "@social-media/contracts/post-drafts";
+"use client";
+
+import type { PostDraftPageResponse } from "@social-media/contracts/post-drafts";
 import type { ReactElement } from "react";
 import { DraftCaption } from "./draft-caption.tsx";
 import { DraftImageUpload } from "./draft-image-upload.tsx";
+import { useDraftPages } from "./use-draft-pages.ts";
 
 interface DraftListProps {
-  readonly drafts: readonly PostDraftResponse[] | null;
+  readonly firstPage: PostDraftPageResponse | null;
 }
 
-export function DraftList({ drafts }: DraftListProps): ReactElement {
+export function DraftList({ firstPage }: DraftListProps): ReactElement {
+  const { visible, failure, isLoadingMore, loadMore } =
+    useDraftPages(firstPage);
+  const drafts = visible?.drafts ?? null;
+  const hasMore = visible !== null && visible.nextCursor !== null;
+
   return (
     <section
       className="draft-card draft-list-card"
@@ -18,7 +26,10 @@ export function DraftList({ drafts }: DraftListProps): ReactElement {
           Bản nháp đã lưu
         </h2>
         {drafts && (
-          <span className="draft-list-count">{drafts.length} bản nháp</span>
+          <span className="draft-list-count">
+            {drafts.length}
+            {hasMore ? "+" : ""} bản nháp
+          </span>
         )}
       </header>
       {drafts === null && (
@@ -60,6 +71,23 @@ export function DraftList({ drafts }: DraftListProps): ReactElement {
             </li>
           ))}
         </ul>
+      )}
+      {hasMore && (
+        <div className="draft-list-more">
+          {!isLoadingMore && failure === "unavailable" && (
+            <p className="draft-error" role="alert">
+              Chưa tải được thêm bản nháp. Bấm “Xem thêm” để thử lại.
+            </p>
+          )}
+          {!isLoadingMore && failure === "unauthenticated" && (
+            <p className="draft-error" role="alert">
+              Phiên đăng nhập đã hết hạn. <a href="/login">Đăng nhập lại</a>
+            </p>
+          )}
+          <button type="button" disabled={isLoadingMore} onClick={loadMore}>
+            {isLoadingMore ? "Đang tải…" : "Xem thêm"}
+          </button>
+        </div>
       )}
     </section>
   );

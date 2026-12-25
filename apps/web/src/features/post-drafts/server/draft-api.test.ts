@@ -31,18 +31,36 @@ await test("a save forwards the session and a reload reads the persisted draft",
       drafts.push(draft);
       return Promise.resolve(Response.json(draft, { status: 201 }));
     }
-    return Promise.resolve(Response.json(drafts));
+    return Promise.resolve(Response.json({ drafts, nextCursor: null }));
   });
 
   assert.deepEqual(await readPostDrafts(SESSION_TOKEN), {
     status: "loaded",
-    drafts: [],
+    page: { drafts: [], nextCursor: null },
   });
   assert.equal(await submitPostDraft(SESSION_TOKEN, "  Caption  "), "saved");
   assert.deepEqual(await readPostDrafts(SESSION_TOKEN), {
     status: "loaded",
-    drafts: [{ id: "draft-1", caption: "Caption" }],
+    page: {
+      drafts: [{ id: "draft-1", caption: "Caption" }],
+      nextCursor: null,
+    },
   });
+});
+
+await test("loading more sends the cursor back unchanged", async (context) => {
+  const cursor = "a+b/c&d=e";
+  const page = { drafts: [], nextCursor: null };
+  const fetchMock = context.mock.method(globalThis, "fetch", (url: URL) => {
+    assert.equal(url.searchParams.get("cursor"), cursor);
+    return Promise.resolve(Response.json(page));
+  });
+
+  assert.deepEqual(await readPostDrafts(SESSION_TOKEN, cursor), {
+    status: "loaded",
+    page,
+  });
+  assert.equal(fetchMock.mock.callCount(), 1);
 });
 
 await test("an unconfirmed save makes a single attempt and reports uncertainty", async (context) => {
@@ -70,7 +88,9 @@ await test("the workspace distinguishes an expired session from malformed data",
   });
 
   fetchMock.mock.mockImplementation(() =>
-    Promise.resolve(Response.json([{ caption: "Missing ID" }])),
+    Promise.resolve(
+      Response.json({ drafts: [{ caption: "Missing ID" }], nextCursor: null }),
+    ),
   );
   assert.deepEqual(await readPostDrafts(SESSION_TOKEN), {
     status: "unavailable",

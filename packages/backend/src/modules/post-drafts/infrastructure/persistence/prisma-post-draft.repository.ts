@@ -1,9 +1,11 @@
 import { Prisma } from "../../../../../generated/prisma/client.js";
 import type { PrismaClient } from "../../../../../generated/prisma/client.js";
 import { DraftStorageError } from "../../application/ports/post-draft.repository.port.js";
+import type { DraftCursor } from "../../application/draft-cursor.js";
 import type {
   CreatePostDraftInput,
   FindPostDraftInput,
+  FindPostDraftsPageInput,
   PostDraft,
   PostDraftRepository,
   UpdatePostDraftCaptionInput,
@@ -43,6 +45,16 @@ async function runDraftQuery<Result>(
   }
 }
 
+// Newest first, so "after" the cursor means older. The upper bound on createdAt
+// repeats part of the OR: it lets PostgreSQL jump to the cursor in the index
+// instead of reading and discarding every newer draft first.
+function isAfterCursor(cursor: DraftCursor): Prisma.PostDraftWhereInput {
+  return {
+    createdAt: { lte: cursor.createdAt },
+    OR: [{ createdAt: { lt: cursor.createdAt } }, { id: { lt: cursor.id } }],
+  };
+}
+
 export class PrismaPostDraftRepository implements PostDraftRepository {
   private readonly database: Pick<PrismaClient, "postDraft">;
 
@@ -72,11 +84,17 @@ export class PrismaPostDraftRepository implements PostDraftRepository {
     );
   }
 
-  async listByOwner(ownerId: string): Promise<readonly PostDraft[]> {
+  async findPage(
+    input: FindPostDraftsPageInput,
+  ): Promise<readonly PostDraft[]> {
     return runDraftQuery(() =>
       this.database.postDraft.findMany({
-        where: { ownerId },
+        where: {
+          ownerId: input.ownerId,
+          ...(input.after ? isAfterCursor(input.after) : {}),
+        },
         orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        take: input.maxDrafts,
       }),
     );
   }

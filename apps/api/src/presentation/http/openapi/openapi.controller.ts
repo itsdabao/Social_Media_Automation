@@ -1,4 +1,8 @@
 import { Controller, Get, Header } from "@nestjs/common";
+import {
+  DEFAULT_DRAFT_PAGE_SIZE,
+  MAX_DRAFT_PAGE_SIZE,
+} from "../post-drafts/post-drafts.controller.js";
 
 const DRAFT_SECURITY = [{ sessionCookie: [] }];
 const DRAFT_SCHEMA = { $ref: "#/components/schemas/Draft" };
@@ -51,6 +55,19 @@ const OPENAPI_DOCUMENT = {
           caption: { type: "string" },
         },
       },
+      DraftPage: {
+        type: "object",
+        required: ["drafts", "nextCursor"],
+        properties: {
+          drafts: { type: "array", items: DRAFT_SCHEMA },
+          nextCursor: {
+            type: "string",
+            nullable: true,
+            description:
+              "Send as the cursor parameter to read the next page. Null on the last page.",
+          },
+        },
+      },
       DraftCaptionInput: {
         type: "object",
         required: ["caption"],
@@ -84,17 +101,38 @@ const OPENAPI_DOCUMENT = {
       },
       get: {
         operationId: "listDrafts",
-        summary: "List drafts belonging to the signed-in user",
+        summary: "List drafts of the signed-in user, newest first",
         security: DRAFT_SECURITY,
+        parameters: [
+          {
+            name: "limit",
+            in: "query",
+            required: false,
+            schema: {
+              type: "integer",
+              minimum: 1,
+              maximum: MAX_DRAFT_PAGE_SIZE,
+              default: DEFAULT_DRAFT_PAGE_SIZE,
+            },
+          },
+          {
+            name: "cursor",
+            in: "query",
+            required: false,
+            description: "The nextCursor of the previous page.",
+            schema: { type: "string" },
+          },
+        ],
         responses: {
           "200": {
-            description: "The user's drafts.",
+            description: "One page of the user's drafts.",
             content: {
               "application/json": {
-                schema: { type: "array", items: DRAFT_SCHEMA },
+                schema: { $ref: "#/components/schemas/DraftPage" },
               },
             },
           },
+          "400": { description: "The limit or cursor is invalid." },
           ...DRAFT_FAILURES,
         },
       },

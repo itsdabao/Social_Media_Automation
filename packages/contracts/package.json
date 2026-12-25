@@ -10,7 +10,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "lint": "eslint src --max-warnings=0",
-    "test": "tsc -p tsconfig.test.json && node --test .local/tests/health/health.test.js .local/tests/media/media.test.js"
+    "test": "tsc -p tsconfig.test.json && node --test .local/tests/health/health.test.js .local/tests/media/media.test.js .local/tests/post-drafts/post-drafts.test.js"
   },
   "exports": {
     "./auth": {

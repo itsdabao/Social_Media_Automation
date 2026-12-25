@@ -3,6 +3,7 @@ import test from "node:test";
 import type { TestContext } from "node:test";
 import { Logger } from "@nestjs/common";
 import { MODULE_METADATA } from "@nestjs/common/constants.js";
+import { parsePostDraftPageResponse } from "@social-media/contracts/post-drafts";
 import { createApi } from "../../src/bootstrap/create-api.js";
 import { AuthModule } from "../../src/modules/auth.module.js";
 import {
@@ -177,7 +178,7 @@ await test("draft routes enforce ownership and validate captions before writing"
   await expectError(await send(url, path), 401, "unauthenticated");
   const otherList = await send(url, "/drafts", { headers: OTHER_COOKIE });
   assert.equal(otherList.status, 200);
-  assert.deepEqual(await otherList.json(), []);
+  assert.deepEqual(await otherList.json(), { drafts: [], nextCursor: null });
   await expectError(
     await send(url, path, { headers: OTHER_COOKIE }),
     404,
@@ -224,9 +225,10 @@ await test("draft routes enforce ownership and validate captions before writing"
     caption: "Ảnh mô tả",
   });
   assert.equal(ownedList.status, 200);
-  assert.deepEqual(await ownedList.json(), [
-    { id: "draft-1", caption: "Ảnh mô tả" },
-  ]);
+  assert.deepEqual(await ownedList.json(), {
+    drafts: [{ id: "draft-1", caption: "Ảnh mô tả" }],
+    nextCursor: null,
+  });
 
   const deleted = await send(url, path, {
     method: "DELETE",
@@ -255,6 +257,60 @@ await test("draft routes enforce ownership and validate captions before writing"
       },
     },
   });
+});
+
+await test("the draft list pages with limit and cursor and rejects invalid values", async (context) => {
+  const createdAt = new Date("2026-12-25T10:00:00.000Z");
+  const ids = [3, 2, 1].map(
+    (digit) => `00000000-0000-4000-8000-00000000000${digit}`,
+  );
+  const queries: { take: number; where: object }[] = [];
+  const url = await startTestApi(context, {
+    postDraft: {
+      findMany(query: { take: number; where: object }) {
+        queries.push(query);
+        return Promise.resolve(
+          ids
+            .map((id) => ({ id, ownerId: "owner", caption: id, createdAt }))
+            .slice(0, query.take),
+        );
+      },
+    },
+  });
+  const list = (query: string): Promise<Response> =>
+    send(url, `/drafts${query}`, { headers: OWNER_COOKIE });
+
+  const firstPage = parsePostDraftPageResponse(
+    await (await list("?limit=2")).json(),
+  );
+  assert.ok(firstPage?.nextCursor);
+  assert.deepEqual(
+    firstPage.drafts.map((draft) => draft.id),
+    ids.slice(0, 2),
+  );
+
+  assert.equal(
+    (await list(`?limit=50&cursor=${firstPage.nextCursor}`)).status,
+    200,
+  );
+  assert.equal((await list("")).status, 200);
+  assert.deepEqual(
+    queries.map((query) => query.take),
+    [3, 51, 21],
+  );
+  assert.partialDeepStrictEqual(queries[1]?.where, {
+    ownerId: "owner",
+    createdAt: { lte: createdAt },
+  });
+
+  for (const limit of ["0", "51", "-1", "1.5", "abc", "", "2&limit=3"]) {
+    await expectError(await list(`?limit=${limit}`), 400, "invalid_limit");
+  }
+  for (const cursor of ["", "abc", "a&cursor=b"]) {
+    await expectError(await list(`?cursor=${cursor}`), 400, "invalid_cursor");
+  }
+  await expectError(await send(url, "/drafts?limit=0"), 401, "unauthenticated");
+  assert.equal(queries.length, 3);
 });
 
 await test("draft routes return a stable error when storage is unavailable", async (context) => {

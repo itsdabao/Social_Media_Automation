@@ -13,6 +13,7 @@ import {
   Param,
   Patch,
   Post,
+  Query,
   UseFilters,
 } from "@nestjs/common";
 import type { PasswordSessionService } from "@social-media/backend/auth";
@@ -24,7 +25,10 @@ import type {
   updatePostDraftCaption,
 } from "@social-media/backend/post-drafts";
 import { parseCreatePostDraftRequest } from "@social-media/contracts/post-drafts";
-import type { PostDraftResponse } from "@social-media/contracts/post-drafts";
+import type {
+  PostDraftPageResponse,
+  PostDraftResponse,
+} from "@social-media/contracts/post-drafts";
 import { PASSWORD_SESSION_SERVICE } from "../auth/auth.controller.js";
 import { requireSignedInUser } from "../auth/require-signed-in-user.js";
 import { DraftStorageFilter } from "./draft-storage.filter.js";
@@ -44,7 +48,9 @@ export type FindDraft = (
 
 export const LIST_DRAFTS = Symbol("LIST_DRAFTS");
 
-export type ListDrafts = (ownerId: string) => ReturnType<typeof listPostDrafts>;
+export type ListDrafts = (
+  input: Parameters<typeof listPostDrafts>[1],
+) => ReturnType<typeof listPostDrafts>;
 
 export const UPDATE_DRAFT_CAPTION = Symbol("UPDATE_DRAFT_CAPTION");
 
@@ -57,6 +63,10 @@ export const DELETE_DRAFT = Symbol("DELETE_DRAFT");
 export type DeleteDraft = (
   input: Parameters<typeof deletePostDraft>[1],
 ) => ReturnType<typeof deletePostDraft>;
+
+export const DEFAULT_DRAFT_PAGE_SIZE = 20;
+export const MAX_DRAFT_PAGE_SIZE = 50;
+const PAGE_SIZE_PATTERN = /^[1-9][0-9]?$/u;
 
 function rejectDirectBrowserMutation(origin: string | undefined): void {
   if (origin !== undefined) {
@@ -71,6 +81,35 @@ function readDraftCaption(body: unknown): string {
   }
 
   return input.caption;
+}
+
+// A repeated query parameter arrives as an array, so the type stays unknown.
+function readPageSize(limit: unknown): number {
+  if (limit === undefined) {
+    return DEFAULT_DRAFT_PAGE_SIZE;
+  }
+
+  const pageSize =
+    typeof limit === "string" && PAGE_SIZE_PATTERN.test(limit)
+      ? Number(limit)
+      : null;
+  if (pageSize === null || pageSize > MAX_DRAFT_PAGE_SIZE) {
+    throw new BadRequestException({ error: { code: "invalid_limit" } });
+  }
+
+  return pageSize;
+}
+
+function invalidCursor(): BadRequestException {
+  return new BadRequestException({ error: { code: "invalid_cursor" } });
+}
+
+function readCursor(cursor: unknown): string | undefined {
+  if (cursor !== undefined && typeof cursor !== "string") {
+    throw invalidCursor();
+  }
+
+  return cursor;
 }
 
 @Controller("drafts")
@@ -109,10 +148,26 @@ export class PostDraftsController {
   @Header("Cache-Control", "no-store")
   async listByOwner(
     @Headers("cookie") cookieHeader: string | undefined,
-  ): Promise<readonly PostDraftResponse[]> {
+    @Query("limit") limitQuery: unknown,
+    @Query("cursor") cursorQuery: unknown,
+  ): Promise<PostDraftPageResponse> {
     const user = await requireSignedInUser(cookieHeader, this.sessions);
-    const drafts = await this.listDrafts(user.id);
-    return drafts.map(({ id, caption }) => ({ id, caption }));
+    const pageSize = readPageSize(limitQuery);
+    const cursor = readCursor(cursorQuery);
+    const result = await this.listDrafts({
+      ownerId: user.id,
+      pageSize,
+      ...(cursor === undefined ? {} : { cursor }),
+    });
+
+    if (result.status === "invalid_cursor") {
+      throw invalidCursor();
+    }
+
+    return {
+      drafts: result.drafts.map(({ id, caption }) => ({ id, caption })),
+      nextCursor: result.nextCursor,
+    };
   }
 
   @Get(":draftId")

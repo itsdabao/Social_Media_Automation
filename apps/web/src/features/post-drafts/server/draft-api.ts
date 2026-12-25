@@ -4,26 +4,31 @@ import {
 } from "@social-media/contracts/auth";
 import {
   parseCreatePostDraftRequest,
+  parsePostDraftPageResponse,
   parsePostDraftResponse,
 } from "@social-media/contracts/post-drafts";
-import type { PostDraftResponse } from "@social-media/contracts/post-drafts";
+import type { PostDraftPageResponse } from "@social-media/contracts/post-drafts";
 import { readApiOrigin } from "../../../server/api-origin.ts";
 
 const DRAFT_REQUEST_TIMEOUT_MS = 5000;
 
-type DraftListResult =
-  | { readonly status: "loaded"; readonly drafts: readonly PostDraftResponse[] }
+export type DraftListResult =
+  | { readonly status: "loaded"; readonly page: PostDraftPageResponse }
   | { readonly status: "unauthenticated" | "unavailable" };
 
 export type DraftSaveOutcome =
   "saved" | "invalid_caption" | "unauthenticated" | "uncertain";
 
+function draftsEndpoint(): URL {
+  return new URL("/drafts", readApiOrigin(process.env.API_BASE_URL));
+}
+
 async function requestDrafts(
+  endpoint: URL,
   token: string,
   signal: AbortSignal,
   body?: string,
 ): Promise<Response> {
-  const endpoint = new URL("/drafts", readApiOrigin(process.env.API_BASE_URL));
   const headers = new Headers({ Cookie: `${SESSION_COOKIE_NAME}=${token}` });
   if (body !== undefined) {
     headers.set("Content-Type", "application/json");
@@ -38,15 +43,22 @@ async function requestDrafts(
   });
 }
 
+// Reads the newest page, or the page after `cursor` when one is given.
 export async function readPostDrafts(
   token: string | undefined,
+  cursor?: string,
 ): Promise<DraftListResult> {
   if (!isSessionToken(token)) {
     return { status: "unauthenticated" };
   }
 
   try {
+    const endpoint = draftsEndpoint();
+    if (cursor !== undefined) {
+      endpoint.searchParams.set("cursor", cursor);
+    }
     const response = await requestDrafts(
+      endpoint,
       token,
       AbortSignal.timeout(DRAFT_REQUEST_TIMEOUT_MS),
     );
@@ -57,19 +69,8 @@ export async function readPostDrafts(
       };
     }
 
-    const payload: unknown = await response.json();
-    if (!Array.isArray(payload)) {
-      return { status: "unavailable" };
-    }
-    const drafts: PostDraftResponse[] = [];
-    for (const entry of payload) {
-      const draft = parsePostDraftResponse(entry);
-      if (!draft) {
-        return { status: "unavailable" };
-      }
-      drafts.push(draft);
-    }
-    return { status: "loaded", drafts };
+    const page = parsePostDraftPageResponse(await response.json());
+    return page ? { status: "loaded", page } : { status: "unavailable" };
   } catch {
     return { status: "unavailable" };
   }
@@ -89,6 +90,7 @@ export async function submitPostDraft(
 
   try {
     const response = await requestDrafts(
+      draftsEndpoint(),
       token,
       AbortSignal.timeout(DRAFT_REQUEST_TIMEOUT_MS),
       JSON.stringify(input),

@@ -71,8 +71,8 @@ function requireRepository(
       inject: [POST_DRAFT_REPOSITORY],
       useFactory:
         (repository: PrismaPostDraftRepository | null): ListDrafts =>
-        async (ownerId) =>
-          listPostDrafts(requireRepository(repository), ownerId),
+        async (input) =>
+          listPostDrafts(requireRepository(repository), input),
     },
     {
       provide: UPDATE_DRAFT_CAPTION,

@@ -119,6 +119,12 @@ Deployment requirements and limits:
 - Next.js keeps an `x-forwarded-for` header that the browser sent itself. In production the web server must sit behind a reverse proxy that appends the real client address; otherwise a client can choose its own address.
 - Counters live in one API process's memory: they reset on restart, and each replica counts separately.
 
+## Draft list paging
+
+`GET /drafts` returns one page, newest first: `{ "drafts": [...], "nextCursor": "..." }`. `limit` accepts 1 to 50 and defaults to 20. Send `nextCursor` back as `cursor` to read the next page. A `null` value means this is the last page. An unusable value returns `400` with `invalid_limit` or `invalid_cursor`.
+
+The [use case](../../packages/backend/src/modules/post-drafts/application/use-cases/list-post-drafts.ts) asks storage for one draft more than the page needs. If the extra draft exists, there is another page. The [cursor](../../packages/backend/src/modules/post-drafts/application/draft-cursor.ts) holds the `createdAt` and `id` of the last draft shown. It is encoded, not encrypted, and never decides access: every query still filters by the signed-in owner.
+
 ## Checks and evidence
 
 ```sh

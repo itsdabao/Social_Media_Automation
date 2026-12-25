@@ -80,7 +80,7 @@ export default async function HomePage(): Promise<ReactElement> {
             <DraftComposer />
           </div>
           <DraftList
-            drafts={draftList.status === "loaded" ? draftList.drafts : null}
+            firstPage={draftList.status === "loaded" ? draftList.page : null}
           />
           <details className="drafts-diagnostics">
             <summary>Kết nối API</summary>

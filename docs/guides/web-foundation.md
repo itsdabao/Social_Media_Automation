@@ -34,6 +34,8 @@ The web dev command binds to loopback on port 3000. It builds the shared contrac
 
 The [home route](../../apps/web/src/app/page.tsx) checks the session and calls the [web draft API adapter](../../apps/web/src/features/post-drafts/server/draft-api.ts) to load the signed-in user's drafts. The [composer hook](../../apps/web/src/features/post-drafts/use-draft-composer.ts) tracks the caption and save state. It invokes the [server action](../../apps/web/src/features/post-drafts/server/create-draft-action.ts), which forwards the current session and caption to NestJS and refreshes the workspace after a confirmed save.
 
+The home route loads the newest page of drafts. When the API returns a `nextCursor`, the list shows a “Xem thêm” button. The [paging hook](../../apps/web/src/features/post-drafts/use-draft-pages.ts) sends that cursor through a [server action](../../apps/web/src/features/post-drafts/server/load-more-drafts-action.ts) and adds the next page below. After a save, the list starts again from the newest page.
+
 The API diagnostics follow a separate request path.
 
 ```text
