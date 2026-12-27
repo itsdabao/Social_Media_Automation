@@ -15,6 +15,7 @@ model User {
   drafts PostDraft[]
   mediaAssets MediaAsset[]
   sessions Session[]
+  publications Publication[]
 }
 
 model PostDraft {
@@ -25,6 +26,7 @@ model PostDraft {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   image     MediaAsset?
+  publications Publication[]
 
   @@index([ownerId])
   @@index([ownerId, createdAt(sort: Desc), id(sort: Desc)])
@@ -51,4 +53,69 @@ model MediaAsset {
   createdAt   DateTime  @default(now())
 
   @@index([ownerId])
+}
+
+// Must list the same statuses as publishing/domain/publication-status.ts,
+// which also holds the rules for moving between them.
+enum PublicationStatus {
+  scheduled
+  submitting
+  submitted_unverified
+  pending_approval
+  published_confirmed
+  rejected
+  failed
+  cancelled
+}
+
+// The caption is a copy taken when the post is scheduled, so later draft edits
+// do not change it. Deleting the draft keeps the publication and its history.
+model Publication {
+  id             String            @id @default(uuid())
+  ownerId        String
+  owner          User              @relation(fields: [ownerId], references: [id])
+  draftId        String?
+  draft          PostDraft?        @relation(fields: [draftId], references: [id], onDelete: SetNull)
+  caption        String
+  scheduledFor   DateTime
+  status         PublicationStatus @default(scheduled)
+  idempotencyKey String
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+  events         PublicationEvent[]
+  outboxMessages OutboxMessage[]
+
+  // Lets PostgreSQL reject a repeated request, even two at the same moment.
+  @@unique([ownerId, idempotencyKey])
+  @@index([draftId])
+}
+
+// History of status changes. Rows are added, never edited. fromStatus is empty
+// for the first event.
+model PublicationEvent {
+  id            String             @id @default(uuid())
+  publicationId String
+  publication   Publication        @relation(fields: [publicationId], references: [id])
+  fromStatus    PublicationStatus?
+  toStatus      PublicationStatus
+  occurredAt    DateTime           @default(now())
+
+  @@index([publicationId, occurredAt])
+}
+
+enum OutboxMessageKind {
+  start_publication
+}
+
+// Work to hand to Temporal, saved in the same transaction as the publication.
+// An empty dispatchedAt means Temporal has not been told yet.
+model OutboxMessage {
+  id            String            @id @default(uuid())
+  publicationId String
+  publication   Publication       @relation(fields: [publicationId], references: [id])
+  kind          OutboxMessageKind
+  createdAt     DateTime          @default(now())
+  dispatchedAt  DateTime?
+
+  @@index([publicationId])
 }
