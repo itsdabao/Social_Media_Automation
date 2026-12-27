@@ -15,7 +15,7 @@
     "test:silo": "node --test src/infrastructure/storage/create-silo-client.test.ts",
     "test:media": "node --test src/modules/media/domain/detect-image-type.test.ts src/modules/media/domain/image-rules.test.ts src/modules/media/infrastructure/storage/silo-media-storage.test.ts src/modules/media/application/use-cases/upload-draft-image.test.ts",
     "test:drafts": "node --test src/modules/post-drafts/application/draft-cursor.test.ts src/modules/post-drafts/application/use-cases/list-post-drafts.test.ts",
-    "test:publishing": "node --test src/modules/publishing/domain/publication-status.test.ts",
+    "test:publishing": "node --test src/modules/publishing/domain/publication-status.test.ts src/modules/publishing/application/use-cases/schedule-publication.test.ts",
     "preseed:local-user": "prisma generate --config prisma7.config.ts",
     "seed:local-user": "node --env-file-if-exists=../../.env database/seed-local-user.ts"
   },
