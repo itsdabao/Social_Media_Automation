@@ -6,6 +6,7 @@ import {
 
 const DRAFT_SECURITY = [{ sessionCookie: [] }];
 const DRAFT_SCHEMA = { $ref: "#/components/schemas/Draft" };
+const PUBLICATION_SCHEMA = { $ref: "#/components/schemas/Publication" };
 const DRAFT_CAPTION_BODY = {
   required: true,
   content: {
@@ -65,6 +66,47 @@ const OPENAPI_DOCUMENT = {
             nullable: true,
             description:
               "Send as the cursor parameter to read the next page. Null on the last page.",
+          },
+        },
+      },
+      Publication: {
+        type: "object",
+        required: ["id", "draftId", "caption", "scheduledFor", "status"],
+        properties: {
+          id: { type: "string" },
+          draftId: { type: "string", nullable: true },
+          caption: { type: "string" },
+          scheduledFor: { type: "string", format: "date-time" },
+          status: {
+            type: "string",
+            enum: [
+              "scheduled",
+              "submitting",
+              "submitted_unverified",
+              "pending_approval",
+              "published_confirmed",
+              "rejected",
+              "failed",
+              "cancelled",
+            ],
+          },
+        },
+      },
+      SchedulePublicationInput: {
+        type: "object",
+        required: ["draftId", "scheduledFor", "idempotencyKey"],
+        properties: {
+          draftId: { type: "string", format: "uuid" },
+          scheduledFor: {
+            type: "string",
+            format: "date-time",
+            description: "Must include an offset, such as +07:00 or Z.",
+          },
+          idempotencyKey: {
+            type: "string",
+            format: "uuid",
+            description:
+              "Reuse it only to resend the same request. A new schedule needs a new key.",
           },
         },
       },
@@ -183,6 +225,38 @@ const OPENAPI_DOCUMENT = {
           "204": { description: "The draft was deleted." },
           "403": DRAFT_MUTATION_FORBIDDEN,
           "404": DRAFT_NOT_FOUND,
+          ...DRAFT_FAILURES,
+        },
+      },
+    },
+    "/publications": {
+      post: {
+        operationId: "schedulePublication",
+        summary: "Schedule a draft of the signed-in user",
+        security: DRAFT_SECURITY,
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: { $ref: "#/components/schemas/SchedulePublicationInput" },
+            },
+          },
+        },
+        responses: {
+          "201": {
+            description:
+              "The scheduled publication. A resend returns the first one.",
+            content: { "application/json": { schema: PUBLICATION_SCHEMA } },
+          },
+          "400": { description: "A field is missing or malformed." },
+          "403": DRAFT_MUTATION_FORBIDDEN,
+          "404": DRAFT_NOT_FOUND,
+          "409": {
+            description: "The key was already used for another draft or time.",
+          },
+          "422": {
+            description: "The time has passed, or the draft has an image.",
+          },
           ...DRAFT_FAILURES,
         },
       },

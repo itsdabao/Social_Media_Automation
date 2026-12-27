@@ -39,6 +39,10 @@
     "./post-drafts": {
       "types": "./dist/src/modules/post-drafts/post-drafts.d.ts",
       "import": "./dist/src/modules/post-drafts/post-drafts.js"
+    },
+    "./publishing": {
+      "types": "./dist/src/modules/publishing/publishing.d.ts",
+      "import": "./dist/src/modules/publishing/publishing.js"
     }
   },
   "devDependencies": {

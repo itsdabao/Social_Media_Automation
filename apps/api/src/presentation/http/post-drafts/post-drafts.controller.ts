@@ -3,7 +3,6 @@ import {
   Body,
   Controller,
   Delete,
-  ForbiddenException,
   Get,
   Header,
   Headers,
@@ -30,6 +29,7 @@ import type {
   PostDraftResponse,
 } from "@social-media/contracts/post-drafts";
 import { PASSWORD_SESSION_SERVICE } from "../auth/auth.controller.js";
+import { rejectDirectBrowserMutation } from "../auth/reject-direct-browser-mutation.js";
 import { requireSignedInUser } from "../auth/require-signed-in-user.js";
 import { DraftStorageFilter } from "./draft-storage.filter.js";
 
@@ -67,12 +67,6 @@ export type DeleteDraft = (
 export const DEFAULT_DRAFT_PAGE_SIZE = 20;
 export const MAX_DRAFT_PAGE_SIZE = 50;
 const PAGE_SIZE_PATTERN = /^[1-9][0-9]?$/u;
-
-function rejectDirectBrowserMutation(origin: string | undefined): void {
-  if (origin !== undefined) {
-    throw new ForbiddenException({ error: { code: "origin_not_allowed" } });
-  }
-}
 
 function readDraftCaption(body: unknown): string {
   const input = parseCreatePostDraftRequest(body);

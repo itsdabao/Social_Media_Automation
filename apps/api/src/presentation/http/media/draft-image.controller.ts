@@ -1,7 +1,6 @@
 import {
   ConflictException,
   Controller,
-  ForbiddenException,
   Header,
   Headers,
   HttpCode,
@@ -20,6 +19,7 @@ import { MAX_IMAGE_BYTES } from "@social-media/backend/media";
 import type { uploadDraftImage } from "@social-media/backend/media";
 import type { MediaUploadResponse } from "@social-media/contracts/media";
 import { PASSWORD_SESSION_SERVICE } from "../auth/auth.controller.js";
+import { rejectDirectBrowserMutation } from "../auth/reject-direct-browser-mutation.js";
 import { requireSignedInUser } from "../auth/require-signed-in-user.js";
 import { DraftStorageFilter } from "../post-drafts/draft-storage.filter.js";
 import { MediaAssetStorageFilter } from "./media-asset-storage.filter.js";
@@ -31,12 +31,6 @@ export const UPLOAD_DRAFT_IMAGE = Symbol("UPLOAD_DRAFT_IMAGE");
 export type UploadDraftImage = (
   input: Parameters<typeof uploadDraftImage>[1],
 ) => ReturnType<typeof uploadDraftImage>;
-
-function rejectDirectBrowserMutation(origin: string | undefined): void {
-  if (origin !== undefined) {
-    throw new ForbiddenException({ error: { code: "origin_not_allowed" } });
-  }
-}
 
 // The raw body parser only produces a Buffer for the image upload content
 // type. Anything else arrives as a parsed object (or an empty one).

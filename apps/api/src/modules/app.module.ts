@@ -6,6 +6,7 @@ import { DatabaseModule } from "./database.module.js";
 import { AuthModule } from "./auth.module.js";
 import { MediaModule } from "./media.module.js";
 import { PostDraftsModule } from "./post-drafts.module.js";
+import { PublishingModule } from "./publishing.module.js";
 import { StorageModule } from "./storage.module.js";
 
 @Module({
@@ -15,6 +16,7 @@ import { StorageModule } from "./storage.module.js";
     AuthModule,
     PostDraftsModule,
     MediaModule,
+    PublishingModule,
   ],
   controllers: [HealthController, ReadinessController, OpenApiController],
 })

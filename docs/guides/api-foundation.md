@@ -125,6 +125,12 @@ Deployment requirements and limits:
 
 The [use case](../../packages/backend/src/modules/post-drafts/application/use-cases/list-post-drafts.ts) asks storage for one draft more than the page needs. If the extra draft exists, there is another page. The [cursor](../../packages/backend/src/modules/post-drafts/application/draft-cursor.ts) holds the `createdAt` and `id` of the last draft shown. It is encoded, not encrypted, and never decides access: every query still filters by the signed-in owner.
 
+## Scheduling a publication
+
+`POST /publications` takes `draftId`, `scheduledFor`, and `idempotencyKey`. The time must include an offset, such as `2026-12-29T20:00:00+07:00`. The key is a UUID for one press of the schedule button: send the same key only to repeat the same request, and a new key for a new schedule. A repeated request returns the first publication.
+
+The [use case](../../packages/backend/src/modules/publishing/application/use-cases/schedule-publication.ts) copies the draft caption and saves the publication, its first event, and an outbox message in one transaction. No worker reads the outbox yet, so a scheduled publication stays `scheduled` and nothing is posted. Drafts with an image are refused for now.
+
 ## Checks and evidence
 
 ```sh

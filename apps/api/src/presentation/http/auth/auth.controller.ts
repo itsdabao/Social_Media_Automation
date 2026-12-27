@@ -2,7 +2,6 @@ import {
   BadRequestException,
   Body,
   Controller,
-  ForbiddenException,
   Get,
   Header,
   Headers,
@@ -22,6 +21,7 @@ import type {
 } from "@social-media/backend/auth";
 import { parseLoginInput } from "@social-media/contracts/auth";
 import type { SignedInUser } from "@social-media/contracts/auth";
+import { rejectDirectBrowserMutation } from "./reject-direct-browser-mutation.js";
 import { formatSessionCookie, readSessionToken } from "./session-cookie.js";
 import { requireSignedInUser } from "./require-signed-in-user.js";
 
@@ -30,13 +30,6 @@ export const LOGIN_THROTTLE = Symbol("LOGIN_THROTTLE");
 
 interface CookieResponse {
   setHeader(name: string, value: string): void;
-}
-
-function rejectDirectBrowserMutation(origin: string | undefined): void {
-  // The same-origin web proxy checks Origin and does not forward it to Nest.
-  if (origin !== undefined) {
-    throw new ForbiddenException({ error: { code: "origin_not_allowed" } });
-  }
 }
 
 @Controller("auth")
