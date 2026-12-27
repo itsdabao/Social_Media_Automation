@@ -131,6 +131,8 @@ The [use case](../../packages/backend/src/modules/post-drafts/application/use-ca
 
 The [use case](../../packages/backend/src/modules/publishing/application/use-cases/schedule-publication.ts) copies the draft caption and saves the publication, its first event, and an outbox message in one transaction. No worker reads the outbox yet, so a scheduled publication stays `scheduled` and nothing is posted. Drafts with an image are refused for now.
 
+`POST /publications/<id>/cancel` cancels a publication that is still `scheduled`. Once sending has started it answers `409`, because the post may already be live. The status is checked inside the database update, so a cancel and a worker that start at the same moment cannot both succeed.
+
 ## Checks and evidence
 
 ```sh

@@ -32,7 +32,19 @@ export interface CreateScheduledPublicationInput {
   readonly idempotencyKey: string;
 }
 
+export interface FindPublicationInput {
+  readonly ownerId: string;
+  readonly publicationId: string;
+}
+
+export interface ChangePublicationStatusInput extends FindPublicationInput {
+  readonly from: PublicationStatus;
+  readonly to: PublicationStatus;
+}
+
 export interface PublicationRepository {
+  findById(input: FindPublicationInput): Promise<Publication | null>;
+
   findByIdempotencyKey(
     input: FindPublicationByKeyInput,
   ): Promise<Publication | null>;
@@ -42,4 +54,10 @@ export interface PublicationRepository {
   createScheduled(
     input: CreateScheduledPublicationInput,
   ): Promise<Publication | "idempotency_key_taken" | "draft_not_found">;
+  // Changes the status and records the event only while the stored status is
+  // still `from`, so of two competing changes exactly one succeeds. The caller
+  // checks beforehand that the move is allowed.
+  changeStatus(
+    input: ChangePublicationStatusInput,
+  ): Promise<"changed" | "status_mismatch">;
 }

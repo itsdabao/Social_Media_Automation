@@ -261,6 +261,35 @@ const OPENAPI_DOCUMENT = {
         },
       },
     },
+    "/publications/{publicationId}/cancel": {
+      parameters: [
+        {
+          name: "publicationId",
+          in: "path",
+          required: true,
+          schema: { type: "string" },
+        },
+      ],
+      post: {
+        operationId: "cancelPublication",
+        summary: "Cancel a publication that has not been sent",
+        security: DRAFT_SECURITY,
+        responses: {
+          "200": {
+            description:
+              "The cancelled publication. Cancelling again also succeeds.",
+            content: { "application/json": { schema: PUBLICATION_SCHEMA } },
+          },
+          "403": DRAFT_MUTATION_FORBIDDEN,
+          "404": {
+            description:
+              "No publication with this ID belongs to the signed-in user.",
+          },
+          "409": { description: "Sending has started or already finished." },
+          ...DRAFT_FAILURES,
+        },
+      },
+    },
     "/auth/login": {
       post: {
         operationId: "login",

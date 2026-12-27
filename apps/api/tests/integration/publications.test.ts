@@ -11,8 +11,14 @@ import {
 } from "../../src/modules/database.module.js";
 import { PublishingModule } from "../../src/modules/publishing.module.js";
 import { PASSWORD_SESSION_SERVICE } from "../../src/presentation/http/auth/auth.controller.js";
-import { SCHEDULE_PUBLICATION } from "../../src/presentation/http/publishing/publications.controller.js";
-import type { SchedulePublication } from "../../src/presentation/http/publishing/publications.controller.js";
+import {
+  CANCEL_PUBLICATION,
+  SCHEDULE_PUBLICATION,
+} from "../../src/presentation/http/publishing/publications.controller.js";
+import type {
+  CancelPublication,
+  SchedulePublication,
+} from "../../src/presentation/http/publishing/publications.controller.js";
 
 interface TestFactory {
   readonly provide: unknown;
@@ -74,7 +80,10 @@ const PUBLICATION_RESPONSE = {
 
 async function startTestApi(
   context: TestContext,
-  useCases: { readonly schedule?: SchedulePublication } = {},
+  useCases: {
+    readonly schedule?: SchedulePublication;
+    readonly cancel?: CancelPublication;
+  } = {},
 ): Promise<string> {
   context.mock.method(Logger.prototype, "error", () => undefined);
   mockFactory(context, DatabaseModule, DatabaseConnection, () => ({
@@ -90,7 +99,7 @@ async function startTestApi(
       );
     },
   }));
-  const { schedule } = useCases;
+  const { schedule, cancel } = useCases;
   if (schedule) {
     mockFactory(
       context,
@@ -98,6 +107,10 @@ async function startTestApi(
       SCHEDULE_PUBLICATION,
       () => schedule,
     );
+  }
+
+  if (cancel) {
+    mockFactory(context, PublishingModule, CANCEL_PUBLICATION, () => cancel);
   }
 
   const app = await createApi();
@@ -188,11 +201,46 @@ await test("each schedule refusal maps to its status and code", async (context) 
   }
 });
 
+await test("cancelling uses the session's user and maps each result", async (context) => {
+  const cancelled = { ...PUBLICATION, status: "cancelled" } as const;
+  const cancel = context.mock.fn<CancelPublication>(() =>
+    Promise.resolve({ status: "cancelled", publication: cancelled }),
+  );
+  const baseUrl = await startTestApi(context, { cancel });
+  const url = `${baseUrl}/publications/publication-1/cancel`;
+
+  await expectError(await post(url, {}, {}), 401, "unauthenticated");
+  assert.equal(cancel.mock.callCount(), 0);
+
+  const response = await post(url, { ownerId: "someone-else" });
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), {
+    ...PUBLICATION_RESPONSE,
+    status: "cancelled",
+  });
+  assert.deepEqual(cancel.mock.calls[0]?.arguments, [
+    { ownerId: "owner", publicationId: "publication-1" },
+  ]);
+
+  for (const [code, status] of [
+    ["publication_not_found", 404],
+    ["publication_not_cancellable", 409],
+  ] as const) {
+    cancel.mock.mockImplementation(() => Promise.resolve({ status: code }));
+    await expectError(await post(url, {}), status, code);
+  }
+});
+
 await test("publication routes return a stable error when storage is unavailable", async (context) => {
   const url = await startTestApi(context);
 
   await expectError(
     await post(`${url}/publications`, REQUEST),
+    503,
+    "database_unavailable",
+  );
+  await expectError(
+    await post(`${url}/publications/publication-1/cancel`, {}),
     503,
     "database_unavailable",
   );

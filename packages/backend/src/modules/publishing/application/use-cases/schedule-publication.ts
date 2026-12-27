@@ -7,7 +7,10 @@ import type {
 } from "../ports/publication.repository.port.js";
 
 export interface SchedulePublicationDependencies {
-  readonly publications: PublicationRepository;
+  readonly publications: Pick<
+    PublicationRepository,
+    "findByIdempotencyKey" | "createScheduled"
+  >;
   readonly drafts: Pick<PostDraftRepository, "findById">;
   readonly assets: Pick<MediaAssetRepository, "findByDraftId">;
   readonly now: () => Date;

@@ -5,14 +5,17 @@ import {
   Controller,
   Header,
   Headers,
+  HttpCode,
   Inject,
   NotFoundException,
+  Param,
   Post,
   UnprocessableEntityException,
   UseFilters,
 } from "@nestjs/common";
 import type { PasswordSessionService } from "@social-media/backend/auth";
 import type {
+  cancelPublication,
   Publication,
   schedulePublication,
 } from "@social-media/backend/publishing";
@@ -30,6 +33,12 @@ export const SCHEDULE_PUBLICATION = Symbol("SCHEDULE_PUBLICATION");
 export type SchedulePublication = (
   input: Parameters<typeof schedulePublication>[1],
 ) => ReturnType<typeof schedulePublication>;
+
+export const CANCEL_PUBLICATION = Symbol("CANCEL_PUBLICATION");
+
+export type CancelPublication = (
+  input: Parameters<typeof cancelPublication>[1],
+) => ReturnType<typeof cancelPublication>;
 
 function toPublicationResponse(publication: Publication): PublicationResponse {
   return {
@@ -53,6 +62,8 @@ export class PublicationsController {
     private readonly sessions: PasswordSessionService | null,
     @Inject(SCHEDULE_PUBLICATION)
     private readonly schedulePublication: SchedulePublication,
+    @Inject(CANCEL_PUBLICATION)
+    private readonly cancelPublication: CancelPublication,
   ) {}
 
   @Post()
@@ -88,6 +99,31 @@ export class PublicationsController {
         throw new UnprocessableEntityException({
           error: { code: result.status },
         });
+    }
+  }
+
+  @Post(":publicationId/cancel")
+  @HttpCode(200)
+  @Header("Cache-Control", "no-store")
+  async cancel(
+    @Param("publicationId") publicationId: string,
+    @Headers("cookie") cookieHeader: string | undefined,
+    @Headers("origin") origin: string | undefined,
+  ): Promise<PublicationResponse> {
+    rejectDirectBrowserMutation(origin);
+    const user = await requireSignedInUser(cookieHeader, this.sessions);
+    const result = await this.cancelPublication({
+      ownerId: user.id,
+      publicationId,
+    });
+
+    switch (result.status) {
+      case "cancelled":
+        return toPublicationResponse(result.publication);
+      case "publication_not_found":
+        throw new NotFoundException({ error: { code: result.status } });
+      case "publication_not_cancellable":
+        throw new ConflictException({ error: { code: result.status } });
     }
   }
 }
